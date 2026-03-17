@@ -18,7 +18,7 @@ const register = async (req, res) => {
     }
 
     // Verificar se email já existe
-    const existingUser = await getQuery('SELECT id FROM users WHERE email = ?', [email]);
+    const existingUser = await getQuery('SELECT id FROM "Users" WHERE email = ?', [email]);
     if (existingUser) {
       return res.status(400).json({ error: 'Email já cadastrado' });
     }
@@ -29,7 +29,7 @@ const register = async (req, res) => {
 
     // Criar usuário
     const result = await runQuery(
-      'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
+      'INSERT INTO "Users" (name, email, password) VALUES (?, ?, ?)',
       [name, email, hashedPassword]
     );
 
@@ -66,7 +66,7 @@ const login = async (req, res) => {
     }
 
     // Buscar usuário
-    const user = await getQuery('SELECT id, name, email, password FROM users WHERE email = ?', [email]);
+    const user = await getQuery('SELECT id, name, email, password FROM "Users" WHERE email = ?', [email]);
     if (!user) {
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
@@ -127,7 +127,7 @@ const validatePassword = async (req, res) => {
     }
 
     // Buscar usuário
-    const user = await getQuery('SELECT password FROM users WHERE id = ?', [userId]);
+    const user = await getQuery('SELECT password FROM "Users" WHERE id = ?', [userId]);
     if (!user) {
       return res.status(404).json({ error: 'Usuário não encontrado' });
     }
@@ -164,7 +164,7 @@ const updateProfile = async (req, res) => {
       }
 
       // Verificar senha atual
-      const user = await getQuery('SELECT password FROM users WHERE id = ?', [userId]);
+      const user = await getQuery('SELECT password FROM "Users" WHERE id = ?', [userId]);
       const isValidPassword = await bcrypt.compare(currentPassword, user.password);
       if (!isValidPassword) {
         return res.status(401).json({ error: 'Senha atual incorreta' });
@@ -172,13 +172,13 @@ const updateProfile = async (req, res) => {
     }
 
     // Verificar se email já existe em outro usuário
-    const existingUser = await getQuery('SELECT id FROM users WHERE email = ? AND id != ?', [email, userId]);
+    const existingUser = await getQuery('SELECT id FROM "Users" WHERE email = ? AND id != ?', [email, userId]);
     if (existingUser) {
       return res.status(400).json({ error: 'Email já está em uso por outro usuário' });
     }
 
     // Preparar dados para atualização
-    let updateQuery = 'UPDATE users SET name = ?, email = ?';
+    let updateQuery = 'UPDATE "Users" SET name = ?, email = ?';
     let updateParams = [name, email];
 
     // Se está alterando a senha, incluir hash da nova senha
@@ -195,7 +195,7 @@ const updateProfile = async (req, res) => {
     await runQuery(updateQuery, updateParams);
 
     // Buscar usuário atualizado
-    const updatedUser = await getQuery('SELECT id, name, email FROM users WHERE id = ?', [userId]);
+    const updatedUser = await getQuery('SELECT id, name, email FROM "Users" WHERE id = ?', [userId]);
 
     res.json({
       message: 'Perfil atualizado com sucesso',

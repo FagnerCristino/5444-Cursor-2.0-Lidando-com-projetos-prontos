@@ -15,7 +15,7 @@ const authenticateToken = async (req, res, next) => {
     const decoded = jwt.verify(token, JWT_SECRET);
     
     // Buscar usuário no banco para garantir que ainda existe
-    const user = await getQuery('SELECT id, name, email FROM users WHERE id = ?', [decoded.userId]);
+    const user = await getQuery('SELECT id, name, email FROM "Users" WHERE id = ?', [decoded.userId]);
     
     if (!user) {
       return res.status(401).json({ error: 'Usuário não encontrado' });

@@ -13,13 +13,29 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
+const ensureCarsLocationIdColumn = () => {
+  return new Promise((resolve, reject) => {
+    db.all('PRAGMA table_info("Cars")', [], (err, rows) => {
+      if (err) return reject(err);
+
+      const hasLocationId = Array.isArray(rows) && rows.some((r) => r && r.name === 'locationId');
+      if (hasLocationId) return resolve();
+
+      db.run('ALTER TABLE "Cars" ADD COLUMN locationId INTEGER', (alterErr) => {
+        if (alterErr) return reject(alterErr);
+        resolve();
+      });
+    });
+  });
+};
+
 // Inicializar o banco de dados com as tabelas
 const initDatabase = () => {
   return new Promise((resolve, reject) => {
     db.serialize(() => {
       // Criar tabela categories
       db.run(`
-        CREATE TABLE IF NOT EXISTS categories (
+        CREATE TABLE IF NOT EXISTS "Categories" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           title TEXT NOT NULL,
           description TEXT NOT NULL
@@ -33,17 +49,19 @@ const initDatabase = () => {
 
       // Criar tabela cars
       db.run(`
-        CREATE TABLE IF NOT EXISTS cars (
+        CREATE TABLE IF NOT EXISTS "Cars" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           title TEXT NOT NULL,
           shortTitle TEXT NOT NULL,
           description TEXT NOT NULL,
           categoryId INTEGER NOT NULL,
+          locationId INTEGER,
           price REAL NOT NULL,
           image TEXT NOT NULL,
           specs TEXT NOT NULL,
           features TEXT NOT NULL,
-          FOREIGN KEY (categoryId) REFERENCES categories (id)
+          FOREIGN KEY (categoryId) REFERENCES "Categories" (id),
+          FOREIGN KEY (locationId) REFERENCES "Locations" (id)
         )
       `, (err) => {
         if (err) {
@@ -54,7 +72,7 @@ const initDatabase = () => {
 
       // Criar tabela users
       db.run(`
-        CREATE TABLE IF NOT EXISTS users (
+        CREATE TABLE IF NOT EXISTS "Users" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
           email TEXT UNIQUE NOT NULL,
@@ -70,13 +88,13 @@ const initDatabase = () => {
 
       // Criar tabela favorites
       db.run(`
-        CREATE TABLE IF NOT EXISTS favorites (
+        CREATE TABLE IF NOT EXISTS "Favorites" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           userId INTEGER NOT NULL,
           carId INTEGER NOT NULL,
           createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE,
-          FOREIGN KEY (carId) REFERENCES cars (id) ON DELETE CASCADE,
+          FOREIGN KEY (userId) REFERENCES "Users" (id) ON DELETE CASCADE,
+          FOREIGN KEY (carId) REFERENCES "Cars" (id) ON DELETE CASCADE,
           UNIQUE(userId, carId)
         )
       `, (err) => {
@@ -88,7 +106,7 @@ const initDatabase = () => {
 
       // Criar tabela locations
       db.run(`
-        CREATE TABLE IF NOT EXISTS locations (
+        CREATE TABLE IF NOT EXISTS "Locations" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
           address TEXT NOT NULL,
@@ -107,7 +125,7 @@ const initDatabase = () => {
 
       // Criar tabela reservations
       db.run(`
-        CREATE TABLE IF NOT EXISTS reservations (
+        CREATE TABLE IF NOT EXISTS "Reservations" (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           userId INTEGER NOT NULL,
           carId INTEGER NOT NULL,
@@ -124,16 +142,23 @@ const initDatabase = () => {
           totalValue REAL NOT NULL,
           status TEXT NOT NULL DEFAULT 'confirmed',
           createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE,
-          FOREIGN KEY (carId) REFERENCES cars (id) ON DELETE CASCADE
+          FOREIGN KEY (userId) REFERENCES "Users" (id) ON DELETE CASCADE,
+          FOREIGN KEY (carId) REFERENCES "Cars" (id) ON DELETE CASCADE
         )
       `, (err) => {
         if (err) {
           console.error('Erro ao criar tabela reservations:', err.message);
           reject(err);
         } else {
-          console.log('Tabelas criadas com sucesso.');
-          resolve();
+          ensureCarsLocationIdColumn()
+            .then(() => {
+              console.log('Tabelas criadas com sucesso.');
+              resolve();
+            })
+            .catch((migrationErr) => {
+              console.error('Erro ao migrar tabela cars (locationId):', migrationErr.message);
+              reject(migrationErr);
+            });
         }
       });
     });

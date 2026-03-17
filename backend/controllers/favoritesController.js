@@ -7,8 +7,8 @@ const getFavorites = async (req, res) => {
 
     const favorites = await allQuery(`
       SELECT f.id, f.carId, f.createdAt, c.title, c.shortTitle, c.price, c.image
-      FROM favorites f
-      JOIN cars c ON f.carId = c.id
+      FROM "Favorites" f
+      JOIN "Cars" c ON f.carId = c.id
       WHERE f.userId = ?
       ORDER BY f.createdAt DESC
     `, [userId]);
@@ -27,14 +27,14 @@ const addFavorite = async (req, res) => {
     const { carId } = req.params;
 
     // Verificar se o carro existe
-    const car = await getQuery('SELECT id FROM cars WHERE id = ?', [carId]);
+    const car = await getQuery('SELECT id FROM "Cars" WHERE id = ?', [carId]);
     if (!car) {
       return res.status(404).json({ error: 'Carro não encontrado' });
     }
 
     // Verificar se já é favorito
     const existingFavorite = await getQuery(
-      'SELECT id FROM favorites WHERE userId = ? AND carId = ?',
+      'SELECT id FROM "Favorites" WHERE userId = ? AND carId = ?',
       [userId, carId]
     );
 
@@ -44,7 +44,7 @@ const addFavorite = async (req, res) => {
 
     // Adicionar favorito
     await runQuery(
-      'INSERT INTO favorites (userId, carId) VALUES (?, ?)',
+      'INSERT INTO "Favorites" (userId, carId) VALUES (?, ?)',
       [userId, carId]
     );
 
@@ -63,7 +63,7 @@ const removeFavorite = async (req, res) => {
 
     // Verificar se o favorito existe
     const favorite = await getQuery(
-      'SELECT id FROM favorites WHERE userId = ? AND carId = ?',
+      'SELECT id FROM "Favorites" WHERE userId = ? AND carId = ?',
       [userId, carId]
     );
 
@@ -73,7 +73,7 @@ const removeFavorite = async (req, res) => {
 
     // Remover favorito
     await runQuery(
-      'DELETE FROM favorites WHERE userId = ? AND carId = ?',
+      'DELETE FROM "Favorites" WHERE userId = ? AND carId = ?',
       [userId, carId]
     );
 
@@ -91,7 +91,7 @@ const isFavorite = async (req, res) => {
     const { carId } = req.params;
 
     const favorite = await getQuery(
-      'SELECT id FROM favorites WHERE userId = ? AND carId = ?',
+      'SELECT id FROM "Favorites" WHERE userId = ? AND carId = ?',
       [userId, carId]
     );
 

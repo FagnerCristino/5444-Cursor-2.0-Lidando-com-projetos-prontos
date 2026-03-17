@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -61,8 +63,8 @@ const startServer = async () => {
     
     // Executar seeds
     console.log('🌱 Executando seeds do banco de dados...');
-    await seedDatabase(false); // Não fechar conexão pois o servidor ainda vai usar
-    await seedLocations(false); // Não fechar conexão pois o servidor ainda vai usar
+    await seedLocations(false); // Ensure locations exist first
+    await seedDatabase(false); // Do not close connection (server will keep using it)
     console.log('✅ Seeds executados com sucesso!');
     
     // Iniciar servidor

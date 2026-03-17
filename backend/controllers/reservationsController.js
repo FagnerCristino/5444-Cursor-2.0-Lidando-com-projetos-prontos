@@ -26,8 +26,8 @@ const getReservations = async (req, res) => {
         c.title as carTitle,
         c.image as carImage,
         c.price as carPrice
-      FROM reservations r
-      JOIN cars c ON r.carId = c.id
+      FROM "Reservations" r
+      JOIN "Cars" c ON r.carId = c.id
       WHERE r.userId = ?
       ORDER BY r.createdAt DESC
     `, [userId]);
@@ -93,8 +93,8 @@ const getReservationById = async (req, res) => {
         c.title as carTitle,
         c.image as carImage,
         c.price as carPrice
-      FROM reservations r
-      JOIN cars c ON r.carId = c.id
+      FROM "Reservations" r
+      JOIN "Cars" c ON r.carId = c.id
       WHERE r.id = ? AND r.userId = ?
     `, [id, userId]);
 
@@ -163,14 +163,14 @@ const createReservation = async (req, res) => {
     }
 
     // Verificar se o carro existe
-    const car = await getQuery('SELECT id FROM cars WHERE id = ?', [carId]);
+    const car = await getQuery('SELECT id FROM "Cars" WHERE id = ?', [carId]);
     if (!car) {
       return res.status(404).json({ error: 'Carro não encontrado' });
     }
 
     // Criar reserva
     const result = await runQuery(`
-      INSERT INTO reservations (
+      INSERT INTO "Reservations" (
         userId, carId, pickupLocation, pickupDate, pickupTime,
         returnLocation, returnDate, returnTime, protectionPlanId,
         protectionPlanName, protectionPlanPrice, paymentMethod, totalValue
@@ -203,8 +203,8 @@ const createReservation = async (req, res) => {
         c.title as carTitle,
         c.image as carImage,
         c.price as carPrice
-      FROM reservations r
-      JOIN cars c ON r.carId = c.id
+      FROM "Reservations" r
+      JOIN "Cars" c ON r.carId = c.id
       WHERE r.id = ?
     `, [result.id]);
 
@@ -250,7 +250,7 @@ const cancelReservation = async (req, res) => {
 
     // Verificar se a reserva existe e pertence ao usuário
     const reservation = await getQuery(
-      'SELECT id FROM reservations WHERE id = ? AND userId = ?',
+      'SELECT id FROM "Reservations" WHERE id = ? AND userId = ?',
       [id, userId]
     );
 
@@ -260,7 +260,7 @@ const cancelReservation = async (req, res) => {
 
     // Remover reserva
     await runQuery(
-      'DELETE FROM reservations WHERE id = ? AND userId = ?',
+      'DELETE FROM "Reservations" WHERE id = ? AND userId = ?',
       [id, userId]
     );
 

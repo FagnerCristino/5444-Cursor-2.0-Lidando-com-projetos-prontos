@@ -45,15 +45,12 @@ export function SearchBox() {
 
       setSearchData(searchData);
 
-      // Build search query with location
-      const searchQuery = pickupLocationData?.name || pickupLocation.trim();
-
-      // Navigate to search page with query
-      navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
+      // Navigate to search page with locationId (recommended contract)
+      navigate(`/search?locationId=${encodeURIComponent(pickupLocation)}`);
     } catch (error) {
       console.error('Erro ao processar busca:', error);
       // Fallback: navegar sem salvar dados
-      navigate(`/search?q=${encodeURIComponent(pickupLocation)}`);
+      navigate(`/search?locationId=${encodeURIComponent(pickupLocation)}`);
     }
   };
 

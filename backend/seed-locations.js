@@ -93,14 +93,14 @@ const seedLocations = async (shouldCloseDatabase = true) => {
     for (const location of locations) {
       // Verificar se o local já existe
       const existingLocation = await allQuery(
-        'SELECT id FROM locations WHERE name = ? AND address = ?',
+        'SELECT id FROM "Locations" WHERE name = ? AND address = ?',
         [location.name, location.address]
       );
       
       // Só inserir se não existir
       if (existingLocation.length === 0) {
         await runQuery(
-          `INSERT INTO locations (name, address, description, emoji, city, state) 
+          `INSERT INTO "Locations" (name, address, description, emoji, city, state) 
            VALUES (?, ?, ?, ?, ?, ?)`,
           [location.name, location.address, location.description, location.emoji, location.city, location.state]
         );

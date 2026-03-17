@@ -3,14 +3,19 @@ const { runQuery, getQuery, allQuery } = require('../database');
 // GET /car - Listar todos os carros (com filtro opcional por categoria e busca)
 const getAllCars = async (req, res) => {
   try {
-    const { categoryId, search } = req.query;
-    let sql = 'SELECT * FROM cars';
+    const { categoryId, search, locationId } = req.query;
+    let sql = 'SELECT * FROM "Cars"';
     let params = [];
     let conditions = [];
     
     if (categoryId) {
       conditions.push('categoryId = ?');
       params.push(categoryId);
+    }
+
+    if (locationId) {
+      conditions.push('locationId = ?');
+      params.push(locationId);
     }
     
     if (search) {
@@ -51,7 +56,7 @@ const getRandomCars = async (req, res) => {
       return res.status(400).json({ error: 'Limit deve ser um número positivo' });
     }
     
-    const sql = 'SELECT * FROM cars ORDER BY RANDOM() LIMIT ?';
+    const sql = 'SELECT * FROM "Cars" ORDER BY RANDOM() LIMIT ?';
     const cars = await allQuery(sql, [limitNumber]);
     
     // Parsear JSON fields
@@ -68,11 +73,78 @@ const getRandomCars = async (req, res) => {
   }
 };
 
+// GET /car/recommended - Recomendações baseadas nos últimos 6 favoritos (por categoria); sem favoritos retorna aleatórios
+const getRecommendedCars = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const limit = 6;
+
+    const favorites = await allQuery(
+      `SELECT f.carId, f.createdAt, c.categoryId
+       FROM "Favorites" f
+       JOIN "Cars" c ON f.carId = c.id
+       WHERE f.userId = ?
+       ORDER BY f.createdAt DESC
+       LIMIT ?`,
+      [userId, limit]
+    );
+
+    const parseCars = (cars) =>
+      cars.map((car) => ({
+        ...car,
+        specs: JSON.parse(car.specs),
+        features: JSON.parse(car.features)
+      }));
+
+    if (!favorites || favorites.length === 0) {
+      const sql = 'SELECT * FROM "Cars" ORDER BY RANDOM() LIMIT ?';
+      const cars = await allQuery(sql, [limit]);
+      return res.json(parseCars(cars));
+    }
+
+    // Categoria dominante: mais frequente nos últimos 6; empate = categoria do favorito mais recente
+    const countByCategory = {};
+    for (const row of favorites) {
+      const id = row.categoryId;
+      countByCategory[id] = (countByCategory[id] || 0) + 1;
+    }
+    const maxCount = Math.max(...Object.values(countByCategory));
+    const categoriesWithMaxCount = new Set(
+      Object.keys(countByCategory)
+        .filter((k) => countByCategory[k] === maxCount)
+        .map(Number)
+    );
+    let dominantCategoryId = Number(Object.keys(countByCategory)[0]);
+    for (const f of favorites) {
+      if (categoriesWithMaxCount.has(f.categoryId)) {
+        dominantCategoryId = f.categoryId;
+        break;
+      }
+    }
+
+    const favoriteCarIds = favorites.map((f) => f.carId);
+    let sql = 'SELECT * FROM "Cars" WHERE categoryId = ?';
+    const params = [dominantCategoryId];
+    if (favoriteCarIds.length > 0) {
+      sql += ` AND id NOT IN (${favoriteCarIds.map(() => '?').join(',')})`;
+      params.push(...favoriteCarIds);
+    }
+    sql += ' ORDER BY RANDOM() LIMIT ?';
+    params.push(limit);
+
+    const cars = await allQuery(sql, params);
+    res.json(parseCars(cars));
+  } catch (error) {
+    console.error('Erro ao buscar carros recomendados:', error);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+};
+
 // GET /car/:id - Buscar carro por ID
 const getCarById = async (req, res) => {
   try {
     const { id } = req.params;
-    const car = await getQuery('SELECT * FROM cars WHERE id = ?', [id]);
+    const car = await getQuery('SELECT * FROM "Cars" WHERE id = ?', [id]);
     
     if (!car) {
       return res.status(404).json({ error: 'Carro não encontrado' });
@@ -114,13 +186,13 @@ const createCar = async (req, res) => {
     }
     
     // Verificar se a categoria existe
-    const category = await getQuery('SELECT id FROM categories WHERE id = ?', [categoryId]);
+    const category = await getQuery('SELECT id FROM "Categories" WHERE id = ?', [categoryId]);
     if (!category) {
       return res.status(400).json({ error: 'Categoria não encontrada' });
     }
     
     const result = await runQuery(
-      `INSERT INTO cars (title, shortTitle, description, categoryId, price, image, specs, features) 
+      `INSERT INTO "Cars" (title, shortTitle, description, categoryId, price, image, specs, features) 
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         title,
@@ -134,7 +206,7 @@ const createCar = async (req, res) => {
       ]
     );
     
-    const newCar = await getQuery('SELECT * FROM cars WHERE id = ?', [result.id]);
+    const newCar = await getQuery('SELECT * FROM "Cars" WHERE id = ?', [result.id]);
     const parsedCar = {
       ...newCar,
       specs: JSON.parse(newCar.specs),
@@ -155,7 +227,7 @@ const updateCar = async (req, res) => {
     const { title, shortTitle, description, categoryId, price, image, specs, features } = req.body;
     
     // Verificar se o carro existe
-    const existingCar = await getQuery('SELECT * FROM cars WHERE id = ?', [id]);
+    const existingCar = await getQuery('SELECT * FROM "Cars" WHERE id = ?', [id]);
     if (!existingCar) {
       return res.status(404).json({ error: 'Carro não encontrado' });
     }
@@ -176,13 +248,13 @@ const updateCar = async (req, res) => {
     }
     
     // Verificar se a categoria existe
-    const category = await getQuery('SELECT id FROM categories WHERE id = ?', [categoryId]);
+    const category = await getQuery('SELECT id FROM "Categories" WHERE id = ?', [categoryId]);
     if (!category) {
       return res.status(400).json({ error: 'Categoria não encontrada' });
     }
     
     await runQuery(
-      `UPDATE cars SET title = ?, shortTitle = ?, description = ?, categoryId = ?, 
+      `UPDATE "Cars" SET title = ?, shortTitle = ?, description = ?, categoryId = ?, 
        price = ?, image = ?, specs = ?, features = ? WHERE id = ?`,
       [
         title,
@@ -197,7 +269,7 @@ const updateCar = async (req, res) => {
       ]
     );
     
-    const updatedCar = await getQuery('SELECT * FROM cars WHERE id = ?', [id]);
+    const updatedCar = await getQuery('SELECT * FROM "Cars" WHERE id = ?', [id]);
     const parsedCar = {
       ...updatedCar,
       specs: JSON.parse(updatedCar.specs),
@@ -217,12 +289,12 @@ const deleteCar = async (req, res) => {
     const { id } = req.params;
     
     // Verificar se o carro existe
-    const existingCar = await getQuery('SELECT * FROM cars WHERE id = ?', [id]);
+    const existingCar = await getQuery('SELECT * FROM "Cars" WHERE id = ?', [id]);
     if (!existingCar) {
       return res.status(404).json({ error: 'Carro não encontrado' });
     }
     
-    await runQuery('DELETE FROM cars WHERE id = ?', [id]);
+    await runQuery('DELETE FROM "Cars" WHERE id = ?', [id]);
     res.status(204).send();
   } catch (error) {
     console.error('Erro ao deletar carro:', error);
@@ -233,6 +305,7 @@ const deleteCar = async (req, res) => {
 module.exports = {
   getAllCars,
   getRandomCars,
+  getRecommendedCars,
   getCarById,
   createCar,
   updateCar,

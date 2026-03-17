@@ -3,7 +3,7 @@ const { runQuery, getQuery, allQuery } = require('../database');
 // GET /category - Listar todas as categorias
 const getAllCategories = async (req, res) => {
   try {
-    const categories = await allQuery('SELECT * FROM categories ORDER BY id');
+    const categories = await allQuery('SELECT * FROM "Categories" ORDER BY id');
     res.json(categories);
   } catch (error) {
     console.error('Erro ao buscar categorias:', error);
@@ -15,7 +15,7 @@ const getAllCategories = async (req, res) => {
 const getCategoryById = async (req, res) => {
   try {
     const { id } = req.params;
-    const category = await getQuery('SELECT * FROM categories WHERE id = ?', [id]);
+    const category = await getQuery('SELECT * FROM "Categories" WHERE id = ?', [id]);
     
     if (!category) {
       return res.status(404).json({ error: 'Categoria não encontrada' });
@@ -39,11 +39,11 @@ const createCategory = async (req, res) => {
     }
     
     const result = await runQuery(
-      'INSERT INTO categories (title, description) VALUES (?, ?)',
+      'INSERT INTO "Categories" (title, description) VALUES (?, ?)',
       [title, description]
     );
     
-    const newCategory = await getQuery('SELECT * FROM categories WHERE id = ?', [result.id]);
+    const newCategory = await getQuery('SELECT * FROM "Categories" WHERE id = ?', [result.id]);
     res.status(201).json(newCategory);
   } catch (error) {
     console.error('Erro ao criar categoria:', error);
@@ -63,17 +63,17 @@ const updateCategory = async (req, res) => {
     }
     
     // Verificar se a categoria existe
-    const existingCategory = await getQuery('SELECT * FROM categories WHERE id = ?', [id]);
+    const existingCategory = await getQuery('SELECT * FROM "Categories" WHERE id = ?', [id]);
     if (!existingCategory) {
       return res.status(404).json({ error: 'Categoria não encontrada' });
     }
     
     await runQuery(
-      'UPDATE categories SET title = ?, description = ? WHERE id = ?',
+      'UPDATE "Categories" SET title = ?, description = ? WHERE id = ?',
       [title, description, id]
     );
     
-    const updatedCategory = await getQuery('SELECT * FROM categories WHERE id = ?', [id]);
+    const updatedCategory = await getQuery('SELECT * FROM "Categories" WHERE id = ?', [id]);
     res.json(updatedCategory);
   } catch (error) {
     console.error('Erro ao atualizar categoria:', error);
@@ -87,20 +87,20 @@ const deleteCategory = async (req, res) => {
     const { id } = req.params;
     
     // Verificar se a categoria existe
-    const existingCategory = await getQuery('SELECT * FROM categories WHERE id = ?', [id]);
+    const existingCategory = await getQuery('SELECT * FROM "Categories" WHERE id = ?', [id]);
     if (!existingCategory) {
       return res.status(404).json({ error: 'Categoria não encontrada' });
     }
     
     // Verificar se há carros associados à categoria
-    const carsInCategory = await allQuery('SELECT id FROM cars WHERE categoryId = ?', [id]);
+    const carsInCategory = await allQuery('SELECT id FROM "Cars" WHERE categoryId = ?', [id]);
     if (carsInCategory.length > 0) {
       return res.status(400).json({ 
         error: 'Não é possível deletar categoria que possui carros associados' 
       });
     }
     
-    await runQuery('DELETE FROM categories WHERE id = ?', [id]);
+    await runQuery('DELETE FROM "Categories" WHERE id = ?', [id]);
     res.status(204).send();
   } catch (error) {
     console.error('Erro ao deletar categoria:', error);

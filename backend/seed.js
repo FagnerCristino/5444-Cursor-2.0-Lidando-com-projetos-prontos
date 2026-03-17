@@ -16,30 +16,45 @@ const seedDatabase = async (shouldCloseDatabase = true) => {
     }
     
     // Limpar dados existentes
-    await runQuery('DELETE FROM cars');
-    await runQuery('DELETE FROM categories');
+    await runQuery('DELETE FROM "Cars"');
+    await runQuery('DELETE FROM "Categories"');
     
     // Inserir categorias
     console.log('Inserindo categorias...');
     for (const category of serverData.category) {
       await runQuery(
-        'INSERT INTO categories (id, title, description) VALUES (?, ?, ?)',
+        'INSERT INTO "Categories" (id, title, description) VALUES (?, ?, ?)',
         [category.id, category.title, category.description]
       );
     }
+
+    // Fetch locations so we can assign a pickup location to each car
+    const locationRows = await new Promise((resolve, reject) => {
+      const { db } = require('./database');
+      db.all('SELECT id FROM "Locations" ORDER BY id', [], (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows || []);
+      });
+    });
+    const locationIds = locationRows.map((r) => r.id).filter((id) => typeof id === 'number');
     
     // Inserir carros
     console.log('Inserindo carros...');
     for (const car of serverData.car) {
+      const locationId =
+        locationIds.length > 0
+          ? locationIds[(Number(car.id) - 1) % locationIds.length]
+          : null;
       await runQuery(
-        `INSERT INTO cars (id, title, shortTitle, description, categoryId, price, image, specs, features) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO "Cars" (id, title, shortTitle, description, categoryId, locationId, price, image, specs, features) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           car.id,
           car.title,
           car.shortTitle,
           car.description,
           car.categoryId,
+          locationId,
           car.price,
           car.image,
           JSON.stringify(car.specs),
